@@ -27,6 +27,21 @@ PRODUCTOS_SHOPIFY = [
         "nombre": "Pack 90 Difusor Auto 10ml Rectangular",
         "handle": "pack-90-envase-12-ml-difusor-auto-rectangular-tapa-redonda",
     },
+    {
+        "tienda": "1001 Envases",
+        "nombre": "Pack 312 Difusor Auto 10ml Cuadrado",
+        "handle": "pack-312-envase-10-ml-difusor-auto-cuadrado-tapa-cuadrada-tapon",
+    },
+    {
+        "tienda": "1001 Envases",
+        "nombre": "Pack 160 Difusor Auto 8ml Cuadrado",
+        "handle": "pack-160-envase-8-ml-difusor-auto-cuadrado-tapa-cuadrada-tapon",
+    },
+    {
+        "tienda": "1001 Envases",
+        "nombre": "Pack 720 Difusor Auto 12ml Redondo",
+        "handle": "pack-720-envase-12-ml-difusor-auto-redondo-tapa-redonda",
+    },
 ]
 
 URL_SYF_BASE = "https://www.thesyfstore.cl/product/ac635818-base-royalblend-deluxe"
