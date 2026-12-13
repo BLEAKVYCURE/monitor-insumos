@@ -16,38 +16,189 @@ ARCHIVO_CSV = "historial_precios.csv"
 WEBHOOK_SHEETS = "https://script.google.com/macros/s/AKfycbzeuZwg8A2CJXRHCG1nwQ73vaEu7Az2WT7lqKVr0aZ-pL0zkcnApc1pHJxZIVC90x_h/exec"
 
 SHOPIFY_BASE = "https://importadora1001envases.cl"
+
+# Ordenados por Tipo y de mayor a menor capacidad (ml / cm)
 PRODUCTOS_SHOPIFY = [
+    # --- 1. DIFUSORES DE AUTO (12 ml -> 10 ml -> 8 ml) ---
     {
         "tienda": "1001 Envases",
-        "nombre": "Pack 110 Botella Ámbar 30ml Spray",
-        "handle": "pack-110-botella-vidrio-ambar-30-ml-con-spray-atomizador-negro-18-410",
+        "tipo": "Difusor Auto",
+        "capacidad": "12 ml",
+        "orden_tipo": 1,
+        "medida": 12,
+        "nombre": "Pack 720 Difusor Auto 12ml Redondo",
+        "handle": "pack-720-envase-12-ml-difusor-auto-redondo-tapa-redonda",
     },
     {
         "tienda": "1001 Envases",
+        "tipo": "Difusor Auto",
+        "capacidad": "12 ml",
+        "orden_tipo": 1,
+        "medida": 12,
         "nombre": "Pack 90 Difusor Auto 10ml Rectangular",
         "handle": "pack-90-envase-12-ml-difusor-auto-rectangular-tapa-redonda",
     },
     {
         "tienda": "1001 Envases",
+        "tipo": "Difusor Auto",
+        "capacidad": "10 ml",
+        "orden_tipo": 1,
+        "medida": 10,
         "nombre": "Pack 312 Difusor Auto 10ml Cuadrado",
         "handle": "pack-312-envase-10-ml-difusor-auto-cuadrado-tapa-cuadrada-tapon",
     },
     {
         "tienda": "1001 Envases",
+        "tipo": "Difusor Auto",
+        "capacidad": "10 ml",
+        "orden_tipo": 1,
+        "medida": 10,
+        "nombre": "Pack 150 Difusor Auto 10ml Redondo",
+        "handle": "pack-150-envase-10-ml-difusor-auto-redondo-tapa-redonda-tapon",
+    },
+    {
+        "tienda": "1001 Envases",
+        "tipo": "Difusor Auto",
+        "capacidad": "8 ml",
+        "orden_tipo": 1,
+        "medida": 8,
         "nombre": "Pack 160 Difusor Auto 8ml Cuadrado",
         "handle": "pack-160-envase-8-ml-difusor-auto-cuadrado-tapa-cuadrada-tapon",
     },
     {
         "tienda": "1001 Envases",
-        "nombre": "Pack 720 Difusor Auto 12ml Redondo",
-        "handle": "pack-720-envase-12-ml-difusor-auto-redondo-tapa-redonda",
+        "tipo": "Difusor Auto",
+        "capacidad": "8 ml",
+        "orden_tipo": 1,
+        "medida": 8,
+        "nombre": "Pack 104 Difusor Auto 8ml Redondo",
+        "handle": "pack-104-envase-8-ml-difusor-auto-redondo-tapa-redonda-tapon",
+    },
+
+    # --- 2. DIFUSORES MIKADO (150 ml -> 100 ml -> 90 ml -> 50 ml) ---
+    {
+        "tienda": "1001 Envases",
+        "tipo": "Mikado",
+        "capacidad": "150 ml",
+        "orden_tipo": 2,
+        "medida": 150,
+        "nombre": "Mikado 150ml Vidrio Ámbar",
+        "handle": "mikado-150-ml-difusor-vidrio-ambar-con-tap-varillas-n",
+    },
+    {
+        "tienda": "1001 Envases",
+        "tipo": "Mikado",
+        "capacidad": "150 ml",
+        "orden_tipo": 2,
+        "medida": 150,
+        "nombre": "Mikado 150ml Vidrio Ámbar Recto",
+        "handle": "copia-mikado-150-ml-difusor-vidrio-ambar-recto-con-tap-tapa-n-varillas-n",
+    },
+    {
+        "tienda": "1001 Envases",
+        "tipo": "Mikado",
+        "capacidad": "100 ml",
+        "orden_tipo": 2,
+        "medida": 100,
+        "nombre": "Mikado 100ml Vidrio Ámbar Recto",
+        "handle": "mikado-100-ml-difusor-vidrio-ambar-recto-con-tap-tapa-n-varillas-n",
+    },
+    {
+        "tienda": "1001 Envases",
+        "tipo": "Mikado",
+        "capacidad": "100 ml",
+        "orden_tipo": 2,
+        "medida": 100,
+        "nombre": "Mikado 100ml Vidrio Transparente Recto",
+        "handle": "mikado-100-ml-difusor-vidrio-transparente-recto-tap-tapa-n-varillas-n",
+    },
+    {
+        "tienda": "1001 Envases",
+        "tipo": "Mikado",
+        "capacidad": "90 ml",
+        "orden_tipo": 2,
+        "medida": 90,
+        "nombre": "Mikado 90ml Vidrio Ámbar",
+        "handle": "mikado-90-ml-difusor-vidrio-ambar-con-tap-varillas-n",
+    },
+    {
+        "tienda": "1001 Envases",
+        "tipo": "Mikado",
+        "capacidad": "50 ml",
+        "orden_tipo": 2,
+        "medida": 50,
+        "nombre": "Mikado 50ml Vidrio Ámbar",
+        "handle": "mikado-50-ml-difusor-vidrio-ambar-50-ml-con-tap-varillas-n",
+    },
+    {
+        "tienda": "1001 Envases",
+        "tipo": "Mikado",
+        "capacidad": "50 ml",
+        "orden_tipo": 2,
+        "medida": 50,
+        "nombre": "Mikado 50ml Vidrio Ámbar Recto",
+        "handle": "mikado-50-ml-difusor-vidrio-ambar-recto-con-tap-tapa-n-varillas-n",
+    },
+    {
+        "tienda": "1001 Envases",
+        "tipo": "Mikado",
+        "capacidad": "50 ml",
+        "orden_tipo": 2,
+        "medida": 50,
+        "nombre": "Mikado 50ml Vidrio Transparente",
+        "handle": "mikado-50-ml-difusor-vidrio-transparente-con-tap-varillas-n",
+    },
+
+    # --- 3. BOTELLAS SPRAY (30 ml) ---
+    {
+        "tienda": "1001 Envases",
+        "tipo": "Botella Spray",
+        "capacidad": "30 ml",
+        "orden_tipo": 3,
+        "medida": 30,
+        "nombre": "Pack 110 Botella Ámbar 30ml Spray",
+        "handle": "pack-110-botella-vidrio-ambar-30-ml-con-spray-atomizador-negro-18-410",
+    },
+
+    # --- 4. VARILLAS DIFUSORAS (25 cm -> 22 cm) ---
+    {
+        "tienda": "1001 Envases",
+        "tipo": "Varillas",
+        "capacidad": "25 cm",
+        "orden_tipo": 4,
+        "medida": 25,
+        "nombre": "Pack 180 Varilla Difusora Negra Ratán 25cm",
+        "handle": "pack-180-varilla-difusora-negra-ratan-25-cm",
+    },
+    {
+        "tienda": "1001 Envases",
+        "tipo": "Varillas",
+        "capacidad": "22 cm",
+        "orden_tipo": 4,
+        "medida": 22,
+        "nombre": "Pack 240 Varilla Difusora Negra Fibra 22cm",
+        "handle": "pack-240-varilla-difusora-negra-fibra-22-cm",
     },
 ]
 
 URL_SYF_BASE = "https://www.thesyfstore.cl/product/ac635818-base-royalblend-deluxe"
 VARIANTES_SYF = [
-    {"sku": "AC635818", "nombre": "Base RoyalBlend Deluxe 850g"},
-    {"sku": "AC635818-5", "nombre": "Base RoyalBlend Deluxe 5kg"},
+    {
+        "sku": "AC635818-5",
+        "tipo": "Base",
+        "capacidad": "5 kg",
+        "orden_tipo": 5,
+        "medida": 5000,
+        "nombre": "Base RoyalBlend Deluxe 5kg",
+    },
+    {
+        "sku": "AC635818",
+        "tipo": "Base",
+        "capacidad": "850 g",
+        "orden_tipo": 5,
+        "medida": 850,
+        "nombre": "Base RoyalBlend Deluxe 850g",
+    },
 ]
 
 HEADERS = {
@@ -87,28 +238,63 @@ def parsear_stock_syf(obj):
     return "Sí" if obj.get("available", True) else "Agotado"
 
 
-def calcular_unitario_shopify(prod, var, precio_actual):
+def calcular_unitario_shopify(prod, var, precio_actual, cfg):
     if precio_actual <= 0:
         return "-"
+
+    if cfg.get("unidades") and int(cfg["unidades"]) > 0:
+        return int(round(precio_actual / int(cfg["unidades"])))
+
     upm = var.get("unit_price_measurement") or {}
     q_val = float(upm.get("quantity_value") or 0)
     ref_val = float(upm.get("reference_value") or 1)
     if q_val > 0:
         return int(round(precio_actual / (q_val / ref_val)))
 
-    titulo = prod.get("title", "")
-    m_pack = re.search(r"\bPack\s+(\d+)\b", titulo, re.IGNORECASE)
-    if m_pack and int(m_pack.group(1)) > 0:
-        return int(round(precio_actual / int(m_pack.group(1))))
+    titulo = f"{prod.get('title', '')} {var.get('title', '')}"
+    desc_limpia = re.sub(r"<[^>]+>", " ", prod.get("body_html") or "")
 
-    return "-"
+    patrones = [
+        r"\b(?:pack|caja|bolsa|set)\s*(?:de\s*)?(\d+)\b",
+        r"\b(\d+)\s*(?:unidades|unid\.?|un\.?|piezas|pcs)\b",
+        r"\bx\s*(\d+)\s*(?:un|u\b)",
+    ]
+    for texto in (titulo, desc_limpia):
+        for pat in patrones:
+            m = re.search(pat, texto, re.IGNORECASE)
+            if m and int(m.group(1)) > 0:
+                return int(round(precio_actual / int(m.group(1))))
+
+    # Si es venta unitaria (1 unidad), su precio unitario es el mismo precio
+    return precio_actual
+
+
+def parsear_item_shopify(prod, cfg):
+    variantes = prod.get("variants") or []
+    if not variantes:
+        return None
+    var = variantes[0]
+    p_actual = limpiar_clp(var.get("price"))
+    p_unit = calcular_unitario_shopify(prod, var, p_actual, cfg)
+    disp = "Sí" if var.get("available", True) else "Agotado"
+    return {
+        "tienda": cfg["tienda"],
+        "tipo": cfg["tipo"],
+        "capacidad": cfg["capacidad"],
+        "orden_tipo": cfg["orden_tipo"],
+        "medida": cfg["medida"],
+        "producto": cfg["nombre"],
+        "precio_actual": p_actual,
+        "precio_unitario": p_unit,
+        "disponible": disp,
+    }
 
 
 def obtener_shopify_catalogo(session):
     objetivos = {p["handle"]: p for p in PRODUCTOS_SHOPIFY}
     encontrados = {}
 
-    for page in (1, 2):
+    for page in range(1, 5):
         if len(encontrados) == len(objetivos):
             break
         url = f"{SHOPIFY_BASE}/products.json?limit=250&page={page}"
@@ -124,21 +310,30 @@ def obtener_shopify_catalogo(session):
 
         for prod in productos:
             handle = prod.get("handle")
-            if handle in objetivos and prod.get("variants"):
-                var = prod["variants"][0]
-                p_actual = limpiar_clp(var.get("price"))
-                p_unit = calcular_unitario_shopify(prod, var, p_actual)
-                disp = "Sí" if var.get("available", True) else "Agotado"
-                encontrados[handle] = {
-                    "tienda": objetivos[handle]["tienda"],
-                    "producto": objetivos[handle]["nombre"],
-                    "precio_actual": p_actual,
-                    "precio_unitario": p_unit,
-                    "disponible": disp,
-                }
-        time.sleep(1)
+            if handle in objetivos and handle not in encontrados:
+                item = parsear_item_shopify(prod, objetivos[handle])
+                if item:
+                    encontrados[handle] = item
+        time.sleep(0.8)
 
-    return [encontrados[p["handle"]] for p in PRODUCTOS_SHOPIFY if p["handle"] in encontrados]
+    # Respaldo individual por si algún handle no vino en products.json
+    for cfg in PRODUCTOS_SHOPIFY:
+        h = cfg["handle"]
+        if h not in encontrados:
+            try:
+                r = session.get(f"{SHOPIFY_BASE}/products/{h}.json", headers=HEADERS, timeout=15)
+                if r.ok and r.json().get("product"):
+                    item = parsear_item_shopify(r.json()["product"], cfg)
+                    if item:
+                        encontrados[h] = item
+            except Exception:
+                pass
+
+    ordenados = sorted(
+        encontrados.values(),
+        key=lambda x: (x["orden_tipo"], -x["medida"], x["producto"]),
+    )
+    return ordenados
 
 
 def extraer_objetos_json_por_sku(html, sku):
@@ -194,6 +389,10 @@ def obtener_syf_variantes(session):
 
         resultados.append({
             "tienda": "The SyF Store",
+            "tipo": v["tipo"],
+            "capacidad": v["capacidad"],
+            "orden_tipo": v["orden_tipo"],
+            "medida": v["medida"],
             "producto": v["nombre"],
             "precio_actual": precio,
             "precio_unitario": "-",
@@ -269,6 +468,10 @@ def main():
             "fecha": fecha_str,
             "hora": hora_str,
             "tienda": res["tienda"],
+            "tipo": res["tipo"],
+            "capacidad": res["capacidad"],
+            "orden_tipo": res["orden_tipo"],
+            "medida": res["medida"],
             "producto": prod,
             "precio_actual": actual,
             "precio_unitario": res["precio_unitario"],
@@ -288,14 +491,15 @@ def main():
                 estado_sheet = f" | ERROR Sheet: {e}"
 
         unit_txt = f" | Unit: ${res['precio_unitario']} c/u" if res["precio_unitario"] != "-" else ""
-        print(f"[{hora_str}] {prod}: ${actual:,} CLP{unit_txt} ({estado_cambio}){estado_sheet}")
+        print(f"[{hora_str}] [{res['tipo']} - {res['capacidad']}] {prod}: ${actual:,} CLP{unit_txt} ({estado_cambio}){estado_sheet}")
 
     try:
         archivo_nuevo = not os.path.exists(ARCHIVO_CSV)
         with open(ARCHIVO_CSV, mode="a", newline="", encoding="utf-8-sig") as f:
             campos = [
-                "fecha", "hora", "tienda", "producto", "precio_actual",
-                "precio_unitario", "variacion", "minimo_historico", "maximo_historico", "disponible"
+                "fecha", "hora", "tienda", "tipo", "capacidad", "producto",
+                "precio_actual", "precio_unitario", "variacion",
+                "minimo_historico", "maximo_historico", "disponible"
             ]
             writer = csv.DictWriter(f, fieldnames=campos)
             if archivo_nuevo:
