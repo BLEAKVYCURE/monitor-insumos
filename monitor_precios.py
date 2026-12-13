@@ -1,8 +1,10 @@
 import csv
+import html as html_lib
 import json
 import os
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone, timedelta
 import requests
 
@@ -75,13 +77,14 @@ PRODUCTOS_SHOPIFY = [
         "handle": "pack-104-envase-8-ml-difusor-auto-redondo-tapa-redonda-tapon",
     },
 
-    # --- 2. DIFUSORES MIKADO (150 ml -> 100 ml -> 90 ml -> 50 ml) ---
+    # --- 2. DIFUSORES MIKADO (150 ml -> 100 ml -> 90 ml -> 50 ml | venta unitaria) ---
     {
         "tienda": "1001 Envases",
         "tipo": "Mikado",
         "capacidad": "150 ml",
         "orden_tipo": 2,
         "medida": 150,
+        "unidades": 1,
         "nombre": "Mikado 150ml Vidrio Ámbar",
         "handle": "mikado-150-ml-difusor-vidrio-ambar-con-tap-varillas-n",
     },
@@ -91,6 +94,7 @@ PRODUCTOS_SHOPIFY = [
         "capacidad": "150 ml",
         "orden_tipo": 2,
         "medida": 150,
+        "unidades": 1,
         "nombre": "Mikado 150ml Vidrio Ámbar Recto",
         "handle": "copia-mikado-150-ml-difusor-vidrio-ambar-recto-con-tap-tapa-n-varillas-n",
     },
@@ -100,6 +104,7 @@ PRODUCTOS_SHOPIFY = [
         "capacidad": "100 ml",
         "orden_tipo": 2,
         "medida": 100,
+        "unidades": 1,
         "nombre": "Mikado 100ml Vidrio Ámbar Recto",
         "handle": "mikado-100-ml-difusor-vidrio-ambar-recto-con-tap-tapa-n-varillas-n",
     },
@@ -109,6 +114,7 @@ PRODUCTOS_SHOPIFY = [
         "capacidad": "100 ml",
         "orden_tipo": 2,
         "medida": 100,
+        "unidades": 1,
         "nombre": "Mikado 100ml Vidrio Transparente Recto",
         "handle": "mikado-100-ml-difusor-vidrio-transparente-recto-tap-tapa-n-varillas-n",
     },
@@ -118,6 +124,7 @@ PRODUCTOS_SHOPIFY = [
         "capacidad": "90 ml",
         "orden_tipo": 2,
         "medida": 90,
+        "unidades": 1,
         "nombre": "Mikado 90ml Vidrio Ámbar",
         "handle": "mikado-90-ml-difusor-vidrio-ambar-con-tap-varillas-n",
     },
@@ -127,6 +134,7 @@ PRODUCTOS_SHOPIFY = [
         "capacidad": "50 ml",
         "orden_tipo": 2,
         "medida": 50,
+        "unidades": 1,
         "nombre": "Mikado 50ml Vidrio Ámbar",
         "handle": "mikado-50-ml-difusor-vidrio-ambar-50-ml-con-tap-varillas-n",
     },
@@ -136,6 +144,7 @@ PRODUCTOS_SHOPIFY = [
         "capacidad": "50 ml",
         "orden_tipo": 2,
         "medida": 50,
+        "unidades": 1,
         "nombre": "Mikado 50ml Vidrio Ámbar Recto",
         "handle": "mikado-50-ml-difusor-vidrio-ambar-recto-con-tap-tapa-n-varillas-n",
     },
@@ -145,6 +154,7 @@ PRODUCTOS_SHOPIFY = [
         "capacidad": "50 ml",
         "orden_tipo": 2,
         "medida": 50,
+        "unidades": 1,
         "nombre": "Mikado 50ml Vidrio Transparente",
         "handle": "mikado-50-ml-difusor-vidrio-transparente-con-tap-varillas-n",
     },
@@ -181,25 +191,31 @@ PRODUCTOS_SHOPIFY = [
     },
 ]
 
-URL_SYF_BASE = "https://www.thesyfstore.cl/product/ac635818-base-royalblend-deluxe"
+SYF_BASE_DOMAIN = "https://www.thesyfstore.cl"
+URL_SYF_BASE = f"{SYF_BASE_DOMAIN}/product/ac635818-base-royalblend-deluxe"
 VARIANTES_SYF = [
     {
         "sku": "AC635818-5",
-        "tipo": "Base",
+        "tipo": "Base RoyalBlend",
         "capacidad": "5 kg",
         "orden_tipo": 5,
         "medida": 5000,
+        "gramos": 5000,
         "nombre": "Base RoyalBlend Deluxe 5kg",
     },
     {
         "sku": "AC635818",
-        "tipo": "Base",
+        "tipo": "Base RoyalBlend",
         "capacidad": "850 g",
         "orden_tipo": 5,
         "medida": 850,
+        "gramos": 850,
         "nombre": "Base RoyalBlend Deluxe 850g",
     },
 ]
+
+AROMAS_COLLECTION_URL = f"{SYF_BASE_DOMAIN}/collection/aromatizador"
+AROMAS_PAGINAS = range(1, 7)  # page=1 hasta page=6
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -218,6 +234,12 @@ def limpiar_clp(valor):
         return int(round(float(txt)))
     digitos = re.sub(r"[^\d]", "", txt)
     return int(digitos) if digitos else 0
+
+
+def calcular_precio_gramo(precio_clp, gramos):
+    if precio_clp > 0 and gramos and gramos > 0:
+        return round(precio_clp / float(gramos), 2)
+    return "-"
 
 
 def parsear_stock_syf(obj):
@@ -242,6 +264,7 @@ def calcular_unitario_shopify(prod, var, precio_actual, cfg):
     if precio_actual <= 0:
         return "-"
 
+    # Si está definido explícitamente (ej. Mikado = 1 unidad), usar directo
     if cfg.get("unidades") and int(cfg["unidades"]) > 0:
         return int(round(precio_actual / int(cfg["unidades"])))
 
@@ -251,25 +274,16 @@ def calcular_unitario_shopify(prod, var, precio_actual, cfg):
     if q_val > 0:
         return int(round(precio_actual / (q_val / ref_val)))
 
+    # Solo buscar cantidad de pack en el TÍTULO (nunca en la descripción HTML)
     titulo = f"{prod.get('title', '')} {var.get('title', '')}"
-    desc_limpia = re.sub(r"<[^>]+>", " ", prod.get("body_html") or "")
+    m_pack = re.search(r"\bPack\s+(\d+)\b", titulo, re.IGNORECASE)
+    if m_pack and int(m_pack.group(1)) > 0:
+        return int(round(precio_actual / int(m_pack.group(1))))
 
-    patrones = [
-        r"\b(?:pack|caja|bolsa|set)\s*(?:de\s*)?(\d+)\b",
-        r"\b(\d+)\s*(?:unidades|unid\.?|un\.?|piezas|pcs)\b",
-        r"\bx\s*(\d+)\s*(?:un|u\b)",
-    ]
-    for texto in (titulo, desc_limpia):
-        for pat in patrones:
-            m = re.search(pat, texto, re.IGNORECASE)
-            if m and int(m.group(1)) > 0:
-                return int(round(precio_actual / int(m.group(1))))
-
-    # Si es venta unitaria (1 unidad), su precio unitario es el mismo precio
     return precio_actual
 
 
-def parsear_item_shopify(prod, cfg):
+def parsear_item_shopify(prod, cfg, idx_orden):
     variantes = prod.get("variants") or []
     if not variantes:
         return None
@@ -282,7 +296,7 @@ def parsear_item_shopify(prod, cfg):
         "tipo": cfg["tipo"],
         "capacidad": cfg["capacidad"],
         "orden_tipo": cfg["orden_tipo"],
-        "medida": cfg["medida"],
+        "orden_item": idx_orden,
         "producto": cfg["nombre"],
         "precio_actual": p_actual,
         "precio_unitario": p_unit,
@@ -291,7 +305,7 @@ def parsear_item_shopify(prod, cfg):
 
 
 def obtener_shopify_catalogo(session):
-    objetivos = {p["handle"]: p for p in PRODUCTOS_SHOPIFY}
+    objetivos = {p["handle"]: (i, p) for i, p in enumerate(PRODUCTOS_SHOPIFY, start=1)}
     encontrados = {}
 
     for page in range(1, 5):
@@ -311,29 +325,25 @@ def obtener_shopify_catalogo(session):
         for prod in productos:
             handle = prod.get("handle")
             if handle in objetivos and handle not in encontrados:
-                item = parsear_item_shopify(prod, objetivos[handle])
+                idx, cfg = objetivos[handle]
+                item = parsear_item_shopify(prod, cfg, idx)
                 if item:
                     encontrados[handle] = item
-        time.sleep(0.8)
+        time.sleep(0.6)
 
-    # Respaldo individual por si algún handle no vino en products.json
-    for cfg in PRODUCTOS_SHOPIFY:
+    for idx, cfg in enumerate(PRODUCTOS_SHOPIFY, start=1):
         h = cfg["handle"]
         if h not in encontrados:
             try:
                 r = session.get(f"{SHOPIFY_BASE}/products/{h}.json", headers=HEADERS, timeout=15)
                 if r.ok and r.json().get("product"):
-                    item = parsear_item_shopify(r.json()["product"], cfg)
+                    item = parsear_item_shopify(r.json()["product"], cfg, idx)
                     if item:
                         encontrados[h] = item
             except Exception:
                 pass
 
-    ordenados = sorted(
-        encontrados.values(),
-        key=lambda x: (x["orden_tipo"], -x["medida"], x["producto"]),
-    )
-    return ordenados
+    return [encontrados[p["handle"]] for p in PRODUCTOS_SHOPIFY if p["handle"] in encontrados]
 
 
 def extraer_objetos_json_por_sku(html, sku):
@@ -363,26 +373,30 @@ def extraer_objetos_json_por_sku(html, sku):
     return objetos
 
 
+def extraer_precio_de_obj_syf(obj):
+    p_fmt = obj.get("price_formatted") or obj.get("formatted_price") or obj.get("price_with_tax")
+    if p_fmt:
+        return limpiar_clp(p_fmt)
+    if obj.get("price") is not None:
+        raw = float(obj["price"])
+        return int(round(raw * 1.19)) if "." in str(obj["price"]) else int(round(raw))
+    return 0
+
+
 def obtener_syf_variantes(session):
     r = session.get(URL_SYF_BASE, headers=HEADERS, timeout=20)
     r.raise_for_status()
     html = r.text
 
     resultados = []
-    for v in VARIANTES_SYF:
+    for idx, v in enumerate(VARIANTES_SYF, start=1):
         sku = v["sku"]
         objetos = extraer_objetos_json_por_sku(html, sku)
         precio = 0
         disp = "No encontrado"
 
         for obj in objetos:
-            p_fmt = obj.get("price_formatted") or obj.get("formatted_price") or obj.get("price_with_tax")
-            if p_fmt:
-                precio = limpiar_clp(p_fmt)
-            elif obj.get("price") is not None:
-                raw = float(obj["price"])
-                precio = int(round(raw * 1.19)) if "." in str(obj["price"]) else int(round(raw))
-
+            precio = extraer_precio_de_obj_syf(obj)
             if precio > 0:
                 disp = parsear_stock_syf(obj)
                 break
@@ -392,19 +406,228 @@ def obtener_syf_variantes(session):
             "tipo": v["tipo"],
             "capacidad": v["capacidad"],
             "orden_tipo": v["orden_tipo"],
-            "medida": v["medida"],
+            "orden_item": idx,
             "producto": v["nombre"],
             "precio_actual": precio,
-            "precio_unitario": "-",
+            "precio_unitario": calcular_precio_gramo(precio, v["gramos"]),
             "disponible": disp,
         })
     return resultados
 
 
+def extraer_variantes_aroma_syf(html):
+    """Extrae todas las variantes de un producto Jumpseller y separa Estándar vs 5 kg."""
+    decoder = json.JSONDecoder()
+    variantes_por_sku = {}
+    pos = 0
+
+    while True:
+        idx = html.find('"sku"', pos)
+        if idx == -1:
+            break
+        pos = idx + 5
+
+        inicio = idx
+        while inicio > 0:
+            inicio = html.rfind("{", 0, inicio)
+            if inicio == -1:
+                break
+            try:
+                obj, _ = decoder.raw_decode(html[inicio:])
+                if isinstance(obj, dict) and "sku" in obj:
+                    sku = str(obj.get("sku") or "").strip()
+                    precio = extraer_precio_de_obj_syf(obj)
+                    if sku and precio > 0 and sku not in variantes_por_sku:
+                        variantes_por_sku[sku] = obj
+                    break
+            except Exception:
+                continue
+
+    var_base = None
+    var_5kg = None
+
+    for sku, obj in variantes_por_sku.items():
+        # Construir texto descriptivo de la variante (sku + opciones/valores)
+        partes = [sku, str(obj.get("name") or ""), str(obj.get("title") or "")]
+        for clave in ("options", "values", "option_values"):
+            val = obj.get(clave)
+            if isinstance(val, list):
+                for item in val:
+                    if isinstance(item, dict):
+                        partes.append(str(item.get("name") or item.get("value") or ""))
+                    else:
+                        partes.append(str(item))
+            elif isinstance(val, dict):
+                partes.extend(str(v) for v in val.values())
+
+        texto_var = " ".join(partes)
+        es_5kg = bool(
+            re.search(r"(?:^|[^0-9])5\s*(?:kg|kilos?)\b", texto_var, re.IGNORECASE)
+            or re.search(r"(?:^|[^0-9])5000\s*g\b", texto_var, re.IGNORECASE)
+            or sku.upper().endswith("-5")
+            or sku.upper().endswith("5KG")
+        )
+
+        if es_5kg:
+            if var_5kg is None:
+                var_5kg = (sku, obj, texto_var)
+        else:
+            if var_base is None:
+                var_base = (sku, obj, texto_var)
+
+    return var_base, var_5kg
+
+
+def detectar_gramos_aroma(texto):
+    m_kg = re.search(r"(?:^|[^0-9])(\d+(?:[.,]\d+)?)\s*kg\b", texto, re.IGNORECASE)
+    if m_kg:
+        return int(round(float(m_kg.group(1).replace(",", ".")) * 1000))
+    m_g = re.search(r"(?:^|[^0-9])(\d+)\s*g(?:r|ramos)?\b", texto, re.IGNORECASE)
+    if m_g:
+        return int(m_g.group(1))
+    return None
+
+
+def scrape_un_aroma(url_prod):
+    for intento in range(3):
+        try:
+            r = requests.get(url_prod, headers=HEADERS, timeout=20)
+            if r.status_code == 429:
+                time.sleep(3 + intento * 3)
+                continue
+            r.raise_for_status()
+            html = r.text
+
+            m_h1 = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.IGNORECASE | re.DOTALL)
+            if m_h1:
+                titulo = html_lib.unescape(re.sub(r"<[^>]+>", " ", m_h1.group(1)))
+            else:
+                m_og = re.search(r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\'](.*?)["\']', html, re.IGNORECASE)
+                titulo = html_lib.unescape(m_og.group(1)) if m_og else url_prod.split("/product/")[-1]
+
+            titulo = re.sub(r"\s*[-|]\s*The SyF Store.*$", "", titulo, flags=re.IGNORECASE).strip()
+            titulo = re.sub(r"\s+", " ", titulo)
+
+            var_base, var_5kg = extraer_variantes_aroma_syf(html)
+            items = []
+
+            if var_base:
+                _, obj_b, txt_b = var_base
+                p_b = extraer_precio_de_obj_syf(obj_b)
+                disp_b = parsear_stock_syf(obj_b)
+                gramos_b = detectar_gramos_aroma(f"{titulo} {txt_b}")
+                cap_b = f"{gramos_b} g" if gramos_b else "Estándar"
+                items.append({
+                    "tienda": "The SyF Store",
+                    "tipo": "Aromas",
+                    "capacidad": cap_b,
+                    "orden_tipo": 6,
+                    "producto": titulo,
+                    "precio_actual": p_b,
+                    "precio_unitario": calcular_precio_gramo(p_b, gramos_b),
+                    "disponible": disp_b,
+                })
+            else:
+                # Respaldo meta-precio si no se detectó variante por SKU
+                m_price = re.search(r'property=["\']product:price:amount["\'][^>]+content=["\']([\d.,]+)["\']', html, re.IGNORECASE)
+                p_b = limpiar_clp(m_price.group(1)) if m_price else 0
+                if p_b > 0:
+                    gramos_b = detectar_gramos_aroma(titulo)
+                    items.append({
+                        "tienda": "The SyF Store",
+                        "tipo": "Aromas",
+                        "capacidad": f"{gramos_b} g" if gramos_b else "Estándar",
+                        "orden_tipo": 6,
+                        "producto": titulo,
+                        "precio_actual": p_b,
+                        "precio_unitario": calcular_precio_gramo(p_b, gramos_b),
+                        "disponible": "Sí",
+                    })
+
+            # Si existe formato 5 kg para este aroma, va inmediatamente debajo
+            if var_5kg:
+                _, obj_5, _ = var_5kg
+                p_5 = extraer_precio_de_obj_syf(obj_5)
+                disp_5 = parsear_stock_syf(obj_5)
+                if p_5 > 0:
+                    items.append({
+                        "tienda": "The SyF Store",
+                        "tipo": "Aromas",
+                        "capacidad": "5 kg",
+                        "orden_tipo": 6,
+                        "producto": f"↳ {titulo} (5 kg)",
+                        "precio_actual": p_5,
+                        "precio_unitario": calcular_precio_gramo(p_5, 5000),
+                        "disponible": disp_5,
+                    })
+
+            return items
+        except Exception:
+            time.sleep(1.5)
+    return []
+
+
+def obtener_syf_aromas(session):
+    slugs_vistos = set()
+    urls_aromas = []
+
+    for page in AROMAS_PAGINAS:
+        url_pag = f"{AROMAS_COLLECTION_URL}?order=name&way=ASC&limit=24&page={page}"
+        try:
+            r = session.get(url_pag, headers=HEADERS, timeout=20)
+            if r.status_code == 429:
+                time.sleep(5)
+                r = session.get(url_pag, headers=HEADERS, timeout=20)
+            r.raise_for_status()
+            body = r.text
+
+            m_main = re.search(r"<main\b[^>]*>", body, re.IGNORECASE)
+            if m_main:
+                body = body[m_main.start():]
+            m_foot = re.search(r"<footer\b[^>]*>", body, re.IGNORECASE)
+            if m_foot:
+                body = body[:m_foot.start()]
+
+            encontrados_pag = re.findall(r'href=["\'](?:https?://www\.thesyfstore\.cl)?(/product/[a-zA-Z0-9_-]+)["\']', body)
+            nuevos_en_pag = 0
+            for path in encontrados_pag:
+                slug = path.split("/product/")[-1]
+                # Excluir la Base RoyalBlend Deluxe porque ya tiene su propia categoría
+                if "ac635818-base-royalblend-deluxe" in slug:
+                    continue
+                if slug not in slugs_vistos:
+                    slugs_vistos.add(slug)
+                    urls_aromas.append(f"{SYF_BASE_DOMAIN}{path}")
+                    nuevos_en_pag += 1
+
+            if nuevos_en_pag == 0:
+                break
+            time.sleep(0.4)
+        except Exception as e:
+            print(f"[AVISO] Error leyendo página {page} de aromas: {e}")
+
+    resultados_por_idx = {}
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        futuros = {executor.submit(scrape_un_aroma, u): i for i, u in enumerate(urls_aromas)}
+        for fut in as_completed(futuros):
+            idx = futuros[fut]
+            resultados_por_idx[idx] = fut.result()
+
+    final_aromas = []
+    orden_seq = 1
+    for i in range(len(urls_aromas)):
+        for item in resultados_por_idx.get(i, []):
+            item["orden_item"] = orden_seq
+            orden_seq += 1
+            final_aromas.append(item)
+
+    return final_aromas
+
+
 def cargar_historial():
     if WEBHOOK_SHEETS.startswith("http"):
         try:
-            r = requests.get(WEBHOOK_SHEETS, timeout=15)
+            r = requests.get(WEBHOOK_SHEETS, timeout=20)
             if r.ok:
                 data = r.json()
                 if "ultimos" in data:
@@ -446,7 +669,12 @@ def main():
         try:
             resultados.extend(obtener_syf_variantes(session))
         except Exception as e:
-            print(f"[ERROR] The SyF Store: {e}")
+            print(f"[ERROR] The SyF Store Bases: {e}")
+
+        try:
+            resultados.extend(obtener_syf_aromas(session))
+        except Exception as e:
+            print(f"[ERROR] The SyF Store Aromas: {e}")
 
     filas = []
     for res in resultados:
@@ -471,7 +699,7 @@ def main():
             "tipo": res["tipo"],
             "capacidad": res["capacidad"],
             "orden_tipo": res["orden_tipo"],
-            "medida": res["medida"],
+            "orden_item": res["orden_item"],
             "producto": prod,
             "precio_actual": actual,
             "precio_unitario": res["precio_unitario"],
@@ -482,16 +710,20 @@ def main():
         }
         filas.append(fila)
 
-        estado_sheet = ""
-        if WEBHOOK_SHEETS.startswith("http"):
-            try:
-                resp = requests.post(WEBHOOK_SHEETS, json=fila, timeout=15)
-                estado_sheet = " | Sheet: OK" if resp.text.strip() == "OK" else f" | Sheet AVISO: {resp.status_code}"
-            except Exception as e:
-                estado_sheet = f" | ERROR Sheet: {e}"
+        unit_txt = f" | Unit/g: {res['precio_unitario']}" if res["precio_unitario"] != "-" else ""
+        print(f"[{hora_str}] [{res['tipo']} - {res['capacidad']}] {prod}: ${actual:,} CLP{unit_txt} ({estado_cambio})")
 
-        unit_txt = f" | Unit: ${res['precio_unitario']} c/u" if res["precio_unitario"] != "-" else ""
-        print(f"[{hora_str}] [{res['tipo']} - {res['capacidad']}] {prod}: ${actual:,} CLP{unit_txt} ({estado_cambio}){estado_sheet}")
+    # Envío por lote (1 sola petición HTTP rápida a Google Sheets)
+    if WEBHOOK_SHEETS.startswith("http") and filas:
+        try:
+            resp = requests.post(
+                WEBHOOK_SHEETS,
+                json={"accion": "batch", "filas": filas},
+                timeout=45,
+            )
+            print(f"[SHEET BATCH] {len(filas)} filas enviadas -> {resp.status_code}: {resp.text.strip()}")
+        except Exception as e:
+            print(f"[ERROR SHEET BATCH] {e}")
 
     try:
         archivo_nuevo = not os.path.exists(ARCHIVO_CSV)
