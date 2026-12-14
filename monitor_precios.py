@@ -15,7 +15,8 @@ except Exception:
     TZ_CHILE = timezone(timedelta(hours=-3))
 
 ARCHIVO_CSV = "historial_precios.csv"
-WEBHOOK_SHEETS = "https://script.google.com/macros/s/AKfycbzeuZwg8A2CJXRHCG1nwQ73vaEu7Az2WT7lqKVr0aZ-pL0zkcnApc1pHJxZIVC90x_h/exec"
+WEBHOOK_SHEETS = os.environ.get("WEBHOOK_SHEETS", "")
+SHEET_TOKEN = os.environ.get("SHEET_TOKEN", "")
 
 SHOPIFY_BASE = "https://importadora1001envases.cl"
 
@@ -215,7 +216,7 @@ VARIANTES_SYF = [
 ]
 
 AROMAS_COLLECTION_URL = f"{SYF_BASE_DOMAIN}/collection/aromatizador"
-AROMAS_PAGINAS = range(1, 7)  # page=1 hasta page=6
+AROMAS_PAGINAS = range(1, 7)
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -414,7 +415,6 @@ def obtener_syf_variantes(session):
 
 
 def extraer_variantes_aroma_syf(html):
-    """Extrae todas las variantes de un producto Jumpseller y separa Estándar vs 5 kg."""
     decoder = json.JSONDecoder()
     variantes_por_sku = {}
     pos = 0
@@ -707,12 +707,11 @@ def main():
         unit_txt = f" | Unit/g: {res['precio_unitario']}" if res["precio_unitario"] != "-" else ""
         print(f"[{hora_str}] [{res['tipo']} - {res['capacidad']}] {prod}: ${actual:,} CLP{unit_txt} ({estado_cambio})")
 
-    # Envío por lote (timeout amplio para evitar cortes mientras Google ordena)
     if WEBHOOK_SHEETS.startswith("http") and filas:
         try:
             resp = requests.post(
                 WEBHOOK_SHEETS,
-                json={"accion": "batch", "filas": filas},
+                json={"accion": "batch", "token": SHEET_TOKEN, "filas": filas},
                 timeout=120,
             )
             print(f"[SHEET BATCH] {len(filas)} filas enviadas -> {resp.status_code}: {resp.text.strip()}")
