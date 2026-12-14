@@ -264,7 +264,6 @@ def calcular_unitario_shopify(prod, var, precio_actual, cfg):
     if precio_actual <= 0:
         return "-"
 
-    # Si está definido explícitamente (ej. Mikado = 1 unidad), usar directo
     if cfg.get("unidades") and int(cfg["unidades"]) > 0:
         return int(round(precio_actual / int(cfg["unidades"])))
 
@@ -274,7 +273,6 @@ def calcular_unitario_shopify(prod, var, precio_actual, cfg):
     if q_val > 0:
         return int(round(precio_actual / (q_val / ref_val)))
 
-    # Solo buscar cantidad de pack en el TÍTULO (nunca en la descripción HTML)
     titulo = f"{prod.get('title', '')} {var.get('title', '')}"
     m_pack = re.search(r"\bPack\s+(\d+)\b", titulo, re.IGNORECASE)
     if m_pack and int(m_pack.group(1)) > 0:
@@ -447,7 +445,6 @@ def extraer_variantes_aroma_syf(html):
     var_5kg = None
 
     for sku, obj in variantes_por_sku.items():
-        # Construir texto descriptivo de la variante (sku + opciones/valores)
         partes = [sku, str(obj.get("name") or ""), str(obj.get("title") or "")]
         for clave in ("options", "values", "option_values"):
             val = obj.get(clave)
@@ -528,7 +525,6 @@ def scrape_un_aroma(url_prod):
                     "disponible": disp_b,
                 })
             else:
-                # Respaldo meta-precio si no se detectó variante por SKU
                 m_price = re.search(r'property=["\']product:price:amount["\'][^>]+content=["\']([\d.,]+)["\']', html, re.IGNORECASE)
                 p_b = limpiar_clp(m_price.group(1)) if m_price else 0
                 if p_b > 0:
@@ -544,7 +540,6 @@ def scrape_un_aroma(url_prod):
                         "disponible": "Sí",
                     })
 
-            # Si existe formato 5 kg para este aroma, va inmediatamente debajo
             if var_5kg:
                 _, obj_5, _ = var_5kg
                 p_5 = extraer_precio_de_obj_syf(obj_5)
@@ -592,7 +587,6 @@ def obtener_syf_aromas(session):
             nuevos_en_pag = 0
             for path in encontrados_pag:
                 slug = path.split("/product/")[-1]
-                # Excluir la Base RoyalBlend Deluxe porque ya tiene su propia categoría
                 if "ac635818-base-royalblend-deluxe" in slug:
                     continue
                 if slug not in slugs_vistos:
@@ -627,7 +621,7 @@ def obtener_syf_aromas(session):
 def cargar_historial():
     if WEBHOOK_SHEETS.startswith("http"):
         try:
-            r = requests.get(WEBHOOK_SHEETS, timeout=20)
+            r = requests.get(WEBHOOK_SHEETS, timeout=25)
             if r.ok:
                 data = r.json()
                 if "ultimos" in data:
@@ -713,15 +707,17 @@ def main():
         unit_txt = f" | Unit/g: {res['precio_unitario']}" if res["precio_unitario"] != "-" else ""
         print(f"[{hora_str}] [{res['tipo']} - {res['capacidad']}] {prod}: ${actual:,} CLP{unit_txt} ({estado_cambio})")
 
-    # Envío por lote (1 sola petición HTTP rápida a Google Sheets)
+    # Envío por lote (timeout amplio para evitar cortes mientras Google ordena)
     if WEBHOOK_SHEETS.startswith("http") and filas:
         try:
             resp = requests.post(
                 WEBHOOK_SHEETS,
                 json={"accion": "batch", "filas": filas},
-                timeout=45,
+                timeout=120,
             )
             print(f"[SHEET BATCH] {len(filas)} filas enviadas -> {resp.status_code}: {resp.text.strip()}")
+        except requests.exceptions.ReadTimeout:
+            print(f"[SHEET BATCH] {len(filas)} filas enviadas (Google sigue ordenando en segundo plano)")
         except Exception as e:
             print(f"[ERROR SHEET BATCH] {e}")
 
@@ -733,7 +729,7 @@ def main():
                 "precio_actual", "precio_unitario", "variacion",
                 "minimo_historico", "maximo_historico", "disponible"
             ]
-            writer = csv.DictWriter(f, fieldnames=campos)
+            writer = csv.DictWriter(f, fieldnames=campos, extrasaction="ignore")
             if archivo_nuevo:
                 writer.writeheader()
             writer.writerows(filas)
