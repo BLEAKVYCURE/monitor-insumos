@@ -625,25 +625,44 @@ def cargar_historial():
             if r.ok:
                 data = r.json()
                 if "ultimos" in data:
-                    return data["ultimos"], data.get("minimos", {}), data.get("maximos", {})
+                    return (
+                        data["ultimos"],
+                        data.get("anteriores_distintos", {}),
+                        data.get("minimos", {}),
+                        data.get("maximos", {}),
+                    )
         except Exception:
             pass
 
-    ultimos, minimos, maximos = {}, {}, {}
+    ultimos, anteriores_distintos, minimos, maximos = {}, {}, {}, {}
     if not os.path.exists(ARCHIVO_CSV):
-        return ultimos, minimos, maximos
+        return ultimos, anteriores_distintos, minimos, maximos
 
     with open(ARCHIVO_CSV, mode="r", encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
             prod = row["producto"]
             p = int(row["precio_actual"])
             if p > 0:
+                if prod in ultimos and ultimos[prod] != p:
+                    anteriores_distintos[prod] = ultimos[prod]
                 ultimos[prod] = p
                 if prod not in minimos or p < minimos[prod]:
                     minimos[prod] = p
                 if prod not in maximos or p > maximos[prod]:
                     maximos[prod] = p
-    return ultimos, minimos, maximos
+    return ultimos, anteriores_distintos, minimos, maximos
+
+
+def calcular_variacion_persistente(actual, previo, anterior_distinto):
+    if previo is None:
+        return "Nuevo registro"
+    if actual != previo:
+        diff = actual - previo
+        return f"{diff:+d} CLP (antes ${previo:,})"
+    if anterior_distinto is not None and anterior_distinto != actual:
+        diff = actual - anterior_distinto
+        return f"{diff:+d} CLP (antes ${anterior_distinto:,})"
+    return "Sin cambios"
 
 
 def main():
@@ -651,7 +670,7 @@ def main():
     fecha_str = ahora_dt.strftime("%Y-%m-%d")
     hora_str = ahora_dt.strftime("%H:%M:%S")
 
-    ultimos, minimos, maximos = cargar_historial()
+    ultimos, anteriores_distintos, minimos, maximos = cargar_historial()
     resultados = []
 
     with requests.Session() as session:
@@ -675,13 +694,9 @@ def main():
         prod = res["producto"]
         actual = res["precio_actual"]
         previo = ultimos.get(prod)
+        ant_dist = anteriores_distintos.get(prod)
 
-        diff = 0 if previo is None else actual - previo
-        estado_cambio = (
-            "Nuevo registro"
-            if previo is None
-            else ("Sin cambios" if diff == 0 else f"{diff:+d} CLP")
-        )
+        estado_cambio = calcular_variacion_persistente(actual, previo, ant_dist)
 
         min_h = min(minimos.get(prod, actual), actual) if actual > 0 else minimos.get(prod, 0)
         max_h = max(maximos.get(prod, actual), actual) if actual > 0 else maximos.get(prod, 0)
