@@ -354,31 +354,37 @@ PALABRAS_BLOQUEADAS_1001 = [
     "olla", "sartén", "sarten", "cacerola", "batería", "bateria", "tartera",
     "molde", "horno", "plancha", "termo", "hervidor", "jarro", "vaso",
     "copa", "taza", "plato", "cubierto", "cuchillo", "tenedor", "cuchara",
-    "quemador", "hornillo", "velador", "lámpara", "lampara", "vela", "pabilo",
-    "cera", "soja", "parafina", "molinillo", "bandeja", "tabla", "báscula",
-    "bascula", "pesa", "pipeta", "jeringa", "embudo", "varilla", "mikado",
-    "atomizador", "spray", "gotero", "roll on", "roll-on", "tapa", "frasco",
-    "botella", "envase", "pote", "caja", "bolsa", "etiqueta", "cinta",
+    "quemador", "hornillo", "velador", "lámpara", "lampara", "pabilo",
+    "cera", "parafina", "molinillo", "bandeja", "tabla", "báscula",
+    "bascula", "pesa", "pipeta", "jeringa", "embudo", "caja", "bolsa",
+    "etiqueta", "cinta", "termómetro", "termometro", "jarra", "espátula",
+    "espatula", "derretidor", "fundidor",
 ]
 
 
 def es_aroma_valido_1001(prod):
     titulo = str(prod.get("title") or "").strip()
+    titulo_low = titulo.lower()
     p_type = str(prod.get("product_type") or "").strip()
     tags_raw = prod.get("tags") or []
     tags_txt = " ".join(tags_raw) if isinstance(tags_raw, list) else str(tags_raw)
 
     texto_check = f"{titulo} {p_type} {tags_txt}".lower()
 
+    # Bloqueo estricto de utensilios, ollas, moldes, pabilos, ceras, etc.
     for bad in PALABRAS_BLOQUEADAS_1001:
-        if re.search(rf"\b{re.escape(bad)}\w*\b", titulo.lower()):
+        if re.search(rf"\b{re.escape(bad)}\w*\b", titulo_low):
             return False
 
-    # Debe mencionar aroma / esencia / fragancia / aceite aromático o tener peso en gramos
+    # Debe ser claramente un aroma, esencia o fragancia
     tiene_keyword = bool(
         re.search(r"\b(aroma|aromas|esencia|esencias|fragancia|fragancias|aromático|aromatico|perfume)\b", texto_check)
     )
     if not tiene_keyword:
+        return False
+
+    # Evitar packs de envases vacíos que solo mencionen "para aromas" en tags/tipo
+    if re.search(r"\bpack\s+\d+\b", titulo_low) and not re.search(r"\b(esencia|aroma|fragancia)\b", titulo_low):
         return False
 
     return True
@@ -386,9 +392,14 @@ def es_aroma_valido_1001(prod):
 
 def limpiar_nombre_olor_1001(titulo):
     txt = str(titulo or "").strip()
-    # Quitar pesos/formatos tipo "500 gr", "250g", "1 kg", "15 grs", etc.
-    txt = re.sub(r"\b\d+(?:[.,]\d+)?\s*(?:kg|kilos?|g|gr|grs|gramos?|ml|cc|lt|litros?)\b", "", txt, flags=re.IGNORECASE)
-    # Quitar prefijos genéricos de la tienda
+    # Quitar pesos/formatos tipo "500 gramos", "500 gr", "250g", "1 kg", "15 grs"
+    txt = re.sub(
+        r"\b\d+(?:[.,]\d+)?\s*(?:kg|kilos?|g|gr|grs|gramos?|ml|cc|lt|litros?)\b",
+        "",
+        txt,
+        flags=re.IGNORECASE,
+    )
+    # Quitar prefijos genéricos manteniendo el uso si aplica o dejándolo limpio por olor
     txt = re.sub(
         r"\b(?:esencia|aroma|fragancia|aromática|aromatica|aceite esencial|para difusor|para velas|hidrosoluble|liposoluble)\b",
         "",
@@ -416,7 +427,6 @@ def detectar_gramos_aroma(texto):
 
 def obtener_shopify_aromas(session):
     productos_vistos = set()
-    # Diccionario: olor_key -> lista de items
     grupos_por_olor = {}
 
     for page in SHOPIFY_AROMAS_PAGINAS:
@@ -461,7 +471,11 @@ def obtener_shopify_aromas(session):
                         except Exception:
                             pass
 
-                    cap_str = f"{gramos} g" if gramos else (var_title if var_title.lower() != "default title" else "Estándar")
+                    cap_str = (
+                        f"{gramos} g"
+                        if gramos
+                        else (var_title if var_title.lower() != "default title" else "Estándar")
+                    )
                     disp = "Sí" if var.get("available", True) else "Agotado"
 
                     grupos_por_olor.setdefault(olor_key, []).append({
@@ -477,12 +491,10 @@ def obtener_shopify_aromas(session):
         except Exception as e:
             print(f"[AVISO] Error leyendo página {page} de aromas 1001: {e}")
 
-    # Ordenar alfabéticamente por olor, y dentro de cada olor de MAYOR a MENOR gramos
     final_items = []
     orden_seq = 1
     for olor_key in sorted(grupos_por_olor.keys()):
         variantes_olor = grupos_por_olor[olor_key]
-        # Quitar duplicados exactos de mismo gramaje y precio
         vistos_var = set()
         limpias = []
         for it in variantes_olor:
@@ -495,7 +507,11 @@ def obtener_shopify_aromas(session):
         limpias.sort(key=lambda x: (-x["gramos"], -x["precio_actual"]))
 
         for idx_v, it in enumerate(limpias):
-            nombre_fila = f"{it['olor']} - {it['capacidad']}" if idx_v == 0 else f"↳ {it['olor']} - {it['capacidad']}"
+            nombre_fila = (
+                f"{it['olor']} - {it['capacidad']}"
+                if idx_v == 0
+                else f"↳ {it['olor']} - {it['capacidad']}"
+            )
             final_items.append({
                 "tienda": "1001 Envases",
                 "tipo": "Aromas 1001",
